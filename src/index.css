@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #F6F5F2;
+  --paper: #FFFFFF;
+  --ink: #0B0B0B;
+  --muted: #8A8A86;
+  --line: #E4E2DC;
+  --navy: #1B2A4A;
+  --accent: #FF5A1F;
+  --whatsapp: #25D366;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--ink);
+    overflow-x: clip;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+}
+
+.font-display {
+  font-family: 'Anton', sans-serif;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+
+.font-script {
+  font-family: 'Pinyon Script', cursive;
+}
+
+.font-ui {
+  font-family: 'Inter', sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.marquee-outline {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--ink);
+}
+
+.marquee-outline-light {
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(246, 245, 242, 0.72);
+}
+
+/* Isolated wrapper + pure white leveling before multiply */
+.shoe-isolate {
+  isolation: isolate;
+}
+
+.shoe-multiply {
+  mix-blend-mode: multiply;
+  filter: contrast(1.05) brightness(1.02);
+}
+
+/* Soft elliptical contact shadow */
+.shoe-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(11, 11, 11, 0.30) 0%,
+    rgba(11, 11, 11, 0.12) 48%,
+    rgba(11, 11, 11, 0) 74%
+  );
+  filter: blur(7px);
+}
+
+@keyframes whatsapp-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+.wa-pulse-ring {
+  animation: whatsapp-pulse 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 34s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@keyframes scroll-cue-bounce {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(5px);
+  }
+}
+
+.animate-scroll-cue {
+  animation: scroll-cue-bounce 1.9s ease-in-out infinite;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .wa-pulse-ring,
+  .animate-marquee,
+  .animate-scroll-cue {
+    animation: none !important;
+  }
+}

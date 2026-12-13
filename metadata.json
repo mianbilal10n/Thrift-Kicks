@@ -1,0 +1,8 @@
+{
+  "name": "Thrift Kicks",
+  "description": "Branded shoes. Second life. Authentic thrifted, branded sneakers and running shoes in Pakistan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
