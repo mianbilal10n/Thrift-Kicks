@@ -106,15 +106,26 @@ export const WhatsAppIcon: React.FC<{ size?: number; className?: string }> = ({
  */
 export const SneakerVisual: React.FC<{
   product: Product;
+  overrideSrc?: string;
   className?: string;
   priority?: boolean;
-}> = ({ product, className = '', priority = false }) => {
+}> = ({ product, overrideSrc, className = '', priority = false }) => {
+  const primarySrc = (overrideSrc ?? product.image ?? '').trim();
   const [sourceMode, setSourceMode] = useState<'primary' | 'fallback' | 'broken'>(
-    product.image ? 'primary' : 'fallback'
+    primarySrc ? 'primary' : product.fallbackImage ? 'fallback' : 'broken'
   );
 
+  useEffect(() => {
+    setSourceMode(
+      primarySrc ? 'primary' : product.fallbackImage ? 'fallback' : 'broken'
+    );
+  }, [primarySrc, product.fallbackImage]);
+
   const rawSrc =
-    sourceMode === 'primary' ? product.image : product.fallbackImage;
+    sourceMode === 'primary' ? primarySrc : product.fallbackImage;
+
+  const isLocalFallback =
+    rawSrc.startsWith('/src/') || rawSrc.startsWith('data:');
 
   const [cutoutUrl, setCutoutUrl] = useState<string | null>(() =>
     rawSrc ? getCachedTransparentUrl(rawSrc) ?? null : null
@@ -129,8 +140,7 @@ export const SneakerVisual: React.FC<{
     }
 
     let cancelled = false;
-    // Wait for image probe; for /shoes/XX.png if missing, img onError will switch to fallback
-    if (sourceMode === 'fallback') {
+    if (sourceMode === 'fallback' || isLocalFallback) {
       processTransparentShoe(rawSrc).then((url) => {
         if (!cancelled) setCutoutUrl(url);
       });
@@ -141,23 +151,35 @@ export const SneakerVisual: React.FC<{
     return () => {
       cancelled = true;
     };
-  }, [rawSrc, sourceMode]);
+  }, [rawSrc, sourceMode, isLocalFallback]);
 
   const handleLoad = () => {
-    if (sourceMode === 'primary' && rawSrc && !getCachedTransparentUrl(rawSrc)) {
-      processTransparentShoe(rawSrc).then((url) => setCutoutUrl(url));
+    if (
+      sourceMode === 'primary' &&
+      rawSrc &&
+      !getCachedTransparentUrl(rawSrc) &&
+      (rawSrc.startsWith('/') || rawSrc.includes('supabase.co'))
+    ) {
+      // Only run transparent canvas flood-fill if same-origin or CORS-enabled
+      if (rawSrc.startsWith('/')) {
+        processTransparentShoe(rawSrc).then((url) => setCutoutUrl(url));
+      }
     }
   };
 
   const handleError = () => {
-    if (sourceMode === 'primary' && product.fallbackImage) {
+    if (
+      sourceMode === 'primary' &&
+      product.fallbackImage &&
+      product.fallbackImage !== primarySrc
+    ) {
       setSourceMode('fallback');
     } else {
       setSourceMode('broken');
     }
   };
 
-  if (sourceMode === 'broken') {
+  if (sourceMode === 'broken' || !rawSrc) {
     return (
       <div
         role="img"
@@ -171,7 +193,8 @@ export const SneakerVisual: React.FC<{
     );
   }
 
-  const isOwnerWatermarkedFile = sourceMode === 'primary';
+  const isOwnerWatermarkedFile =
+    sourceMode === 'primary' && rawSrc.startsWith('/shoes/');
   const displaySrc = cutoutUrl ?? rawSrc;
   const isReadyTransparent = Boolean(cutoutUrl);
 
@@ -195,7 +218,7 @@ export const SneakerVisual: React.FC<{
         } ${
           isReadyTransparent
             ? 'opacity-100'
-            : sourceMode === 'fallback'
+            : sourceMode === 'fallback' || isLocalFallback
               ? 'opacity-0'
               : 'shoe-multiply opacity-100'
         } transition-opacity duration-150 select-none`}

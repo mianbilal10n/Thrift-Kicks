@@ -6,7 +6,10 @@ import {
   buildOrderMessage,
   buildWhatsAppUrl,
   formatPkr,
+  getEffectivePrice,
+  hasActiveDiscount,
 } from '../data/storeConfig';
+import { recordWhatsAppClick } from '../lib/analytics';
 import { MagneticPill, SneakerVisual } from './BrandMarks';
 
 interface HeroSectionProps {
@@ -261,12 +264,18 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 </div>
                 <div className="mt-1 flex items-center gap-3">
                   <span className="text-sm font-semibold tabular-nums text-[var(--ink)]">
-                    {formatPkr(activeShoe.price)}
+                    {formatPkr(getEffectivePrice(activeShoe))}
                   </span>
+                  {hasActiveDiscount(activeShoe) && (
+                    <span className="text-xs line-through tabular-nums text-[var(--muted)]">
+                      {formatPkr(activeShoe.price)}
+                    </span>
+                  )}
                   <a
                     href={buildWhatsAppUrl(buildOrderMessage(activeShoe))}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => recordWhatsAppClick(activeShoe.id)}
                     className="text-[11px] uppercase tracking-[0.11em] font-medium text-[var(--ink)] underline underline-offset-4 hover:text-[var(--accent)] transition-colors"
                   >
                     Order now

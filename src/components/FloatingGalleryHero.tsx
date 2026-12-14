@@ -6,8 +6,11 @@ import {
   buildOrderMessage,
   buildWhatsAppUrl,
   formatPkr,
+  getEffectivePrice,
   getSizeGridForProduct,
+  hasActiveDiscount,
 } from '../data/storeConfig';
+import { recordWhatsAppClick } from '../lib/analytics';
 import { SneakerVisual } from './BrandMarks';
 import { processTransparentShoe } from '../utils/transparentShoeCache';
 
@@ -406,9 +409,16 @@ export const FloatingGalleryHero: React.FC<FloatingGalleryHeroProps> = ({
               transition={{ duration: 0.22 }}
               className="mt-2 flex flex-col items-start gap-1.5"
             >
-              <span className="text-base md:text-lg font-medium tabular-nums text-[var(--ink)]">
-                {formatPkr(activeProduct.price)}
-              </span>
+              <div className="flex items-baseline gap-2.5">
+                <span className="text-base md:text-lg font-medium tabular-nums text-[var(--ink)]">
+                  {formatPkr(getEffectivePrice(activeProduct))}
+                </span>
+                {hasActiveDiscount(activeProduct) && (
+                  <span className="text-xs line-through tabular-nums text-[var(--muted)]">
+                    {formatPkr(activeProduct.price)}
+                  </span>
+                )}
+              </div>
 
               <div className="flex items-center gap-4 pt-0.5">
                 <button
@@ -429,6 +439,7 @@ export const FloatingGalleryHero: React.FC<FloatingGalleryHeroProps> = ({
                   href={quickWhatsAppUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => recordWhatsAppClick(activeProduct.id)}
                   className="text-[11px] uppercase tracking-[0.1em] text-[var(--muted)] hover:text-[var(--ink)] transition-colors whitespace-nowrap"
                 >
                   Order via WhatsApp

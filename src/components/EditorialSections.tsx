@@ -8,9 +8,11 @@ import {
   TESTIMONIALS,
   buildWhatsAppUrl,
   formatPkr,
+  getEffectivePrice,
   ukToEu,
   ukToUsa,
 } from '../data/storeConfig';
+import { recordWhatsAppClick } from '../lib/analytics';
 import {
   MagneticPill,
   SneakerCircleIcon,
@@ -137,7 +139,9 @@ const REASONS = [
   },
 ];
 
-export const WhyThriftKicks: React.FC = () => {
+export const WhyThriftKicks: React.FC<{ totalPairs?: number }> = ({
+  totalPairs = 13,
+}) => {
   const reducedMotion = useReducedMotion();
 
   return (
@@ -203,7 +207,7 @@ export const WhyThriftKicks: React.FC = () => {
 
         {/* Counter Row */}
         <div className="mt-12 md:mt-16 grid grid-cols-1 sm:grid-cols-3 gap-6 sm:gap-10">
-          <AnimatedMetric dark target={13} label="13 pairs live" />
+          <AnimatedMetric dark target={totalPairs} label={`${totalPairs} pairs live`} />
           <AnimatedMetric dark target={8} label="8 brands" />
           <AnimatedMetric dark target={9} suffix="/10" label="9/10 average condition" />
         </div>
@@ -557,7 +561,9 @@ export const InstagramStrip: React.FC<{ products: Product[] }> = ({ products }) 
             </div>
             <div className="flex items-center justify-between text-xs font-medium text-[var(--ink)]">
               <span className="truncate pr-2">{shoe.name}</span>
-              <span className="tabular-nums shrink-0">{formatPkr(shoe.price)}</span>
+              <span className="tabular-nums shrink-0">
+                {formatPkr(getEffectivePrice(shoe))}
+              </span>
             </div>
           </a>
         ))}
@@ -774,6 +780,7 @@ export const FinalCtaAndFooter: React.FC = () => {
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => recordWhatsAppClick(null)}
                 className="inline-flex items-center gap-2.5 rounded-full bg-[var(--bg)] text-[var(--ink)] px-7 py-4 text-sm font-medium hover:scale-[1.02] transition-transform group"
               >
                 <span>Order on WhatsApp</span>

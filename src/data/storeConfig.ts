@@ -19,8 +19,12 @@ export interface Product {
   brand: string;
   ukSize: number;
   usSize: number;
+  /** Available UK sizes selected in Admin (falls back to [ukSize]) */
+  availableSizes?: number[];
   /** EDIT PRICES HERE (in PKR) */
   price: number;
+  /** Optional discounted price (in PKR). Displayed when > 0 and < price */
+  discountPrice?: number | null;
   condition: string;
   tag: 'Just in' | 'Last pair' | null;
   /**
@@ -30,7 +34,20 @@ export interface Product {
    */
   image: string;
   fallbackImage: string;
+  /** Additional gallery images for a product */
+  images?: string[];
+  isPublished?: boolean;
+  sortOrder?: number;
+  viewsCount?: number;
+  whatsappClicks?: number;
   notes: string;
+}
+
+export interface StoreSize {
+  id: number;
+  ukSize: number;
+  usSize: number;
+  sortOrder: number;
 }
 
 export interface Testimonial {
@@ -276,8 +293,58 @@ export function buildWhatsAppUrl(message: string): string {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }
 
-export function buildOrderMessage(product: Product): string {
-  return `Hi Thrift Kicks! I want to order: ${product.name}, Size UK ${product.ukSize} / USA ${product.usSize}, ${formatPkr(product.price)}. Is it available?`;
+export function getEffectivePrice(product: Product): number {
+  if (
+    product.discountPrice != null &&
+    product.discountPrice > 0 &&
+    product.discountPrice < product.price
+  ) {
+    return product.discountPrice;
+  }
+  return product.price;
+}
+
+export function hasActiveDiscount(product: Product): boolean {
+  return (
+    product.discountPrice != null &&
+    product.discountPrice > 0 &&
+    product.discountPrice < product.price
+  );
+}
+
+export function getProductAvailableSizes(product: Product): number[] {
+  if (product.availableSizes && product.availableSizes.length > 0) {
+    return [...product.availableSizes].sort((a, b) => a - b);
+  }
+  return [product.ukSize];
+}
+
+export function buildOrderMessage(
+  product: Product,
+  chosenUkSize?: number
+): string {
+  const uk = chosenUkSize ?? product.ukSize;
+  const usa = uk === product.ukSize ? product.usSize : ukToUsa(uk);
+  const price = getEffectivePrice(product);
+  return `Hi Thrift Kicks! I want to order: ${product.name}, Size UK ${uk} / USA ${usa}, ${formatPkr(price)}. Is it available?`;
+}
+
+export function getSelectedProductSizes(
+  product: Product,
+  storeSizes?: StoreSize[]
+): Array<{ uk: number; us: number }> {
+  const available = getProductAvailableSizes(product);
+  return available.map((uk) => {
+    const fromStore = storeSizes?.find((s) => s.ukSize === uk);
+    return {
+      uk,
+      us: fromStore
+        ? fromStore.usSize
+        : uk === product.ukSize
+          ? product.usSize
+          : ukToUsa(uk),
+    };
+  });
 }
 
 export function getSizeGridForProduct(product: Product): Array<{
@@ -285,26 +352,36 @@ export function getSizeGridForProduct(product: Product): Array<{
   us: number;
   available: boolean;
 }> {
+  const availableList = getProductAvailableSizes(product);
+  const availableSet = new Set(availableList);
   const base = [6, 7, 8, 9, 10, 11, 12, 13];
   const slots = new Set<number>(base);
-  if (!slots.has(product.ukSize)) {
-    let nearest = base[0];
-    let minDiff = Math.abs(product.ukSize - nearest);
-    for (const val of base) {
-      const diff = Math.abs(product.ukSize - val);
-      if (diff < minDiff) {
-        minDiff = diff;
-        nearest = val;
+
+  for (const size of availableList) {
+    if (!slots.has(size)) {
+      let nearest = base[0];
+      let minDiff = Math.abs(size - nearest);
+      for (const val of base) {
+        const diff = Math.abs(size - val);
+        if (diff < minDiff) {
+          minDiff = diff;
+          nearest = val;
+        }
       }
+      if (!availableSet.has(nearest)) {
+        slots.delete(nearest);
+      }
+      slots.add(size);
     }
-    slots.delete(nearest);
-    slots.add(product.ukSize);
   }
+
   return Array.from(slots)
     .sort((a, b) => a - b)
+    .slice(0, 8)
     .map((uk) => ({
       uk,
       us: uk === product.ukSize ? product.usSize : ukToUsa(uk),
-      available: uk === product.ukSize,
+      available: availableSet.has(uk),
     }));
 }
+

@@ -3,15 +3,20 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowLeft, ArrowRight, ChevronDown, Heart, Loader2, X } from 'lucide-react';
 import {
   Product,
+  StoreSize,
   buildOrderMessage,
   buildWhatsAppUrl,
   formatPkr,
-  getSizeGridForProduct,
+  getEffectivePrice,
+  getSelectedProductSizes,
+  hasActiveDiscount,
 } from '../data/storeConfig';
+import { recordProductView, recordWhatsAppClick } from '../lib/analytics';
 import { MagneticPill, SneakerVisual } from './BrandMarks';
 
 interface ProductDetailOverlayProps {
   products: Product[];
+  storeSizes?: StoreSize[];
   product: Product | null;
   source: 'hero' | 'shop';
   onClose: () => void;
@@ -22,6 +27,7 @@ interface ProductDetailOverlayProps {
 
 export const ProductDetailOverlay: React.FC<ProductDetailOverlayProps> = ({
   products,
+  storeSizes,
   product,
   source,
   onClose,
@@ -31,6 +37,7 @@ export const ProductDetailOverlay: React.FC<ProductDetailOverlayProps> = ({
 }) => {
   const reducedMotion = useReducedMotion();
   const [selectedUk, setSelectedUk] = useState<number | null>(null);
+  const [activeImageUrl, setActiveImageUrl] = useState<string | undefined>(undefined);
   const [orderStatus, setOrderStatus] = useState<'idle' | 'loading' | 'opening'>('idle');
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
@@ -40,15 +47,31 @@ export const ProductDetailOverlay: React.FC<ProductDetailOverlayProps> = ({
     [products, product]
   );
 
-  const sizeGrid = useMemo(
-    () => (product ? getSizeGridForProduct(product) : []),
-    [product]
+  const selectedSizes = useMemo(
+    () => (product ? getSelectedProductSizes(product, storeSizes) : []),
+    [product, storeSizes]
   );
+
+  const productGallery = useMemo(() => {
+    if (!product) return [];
+    const list: string[] = [];
+    if (product.image) list.push(product.image);
+    if (product.images) {
+      for (const img of product.images) {
+        if (img && !list.includes(img)) list.push(img);
+      }
+    }
+    return list;
+  }, [product]);
 
   useEffect(() => {
     setSelectedUk(null);
+    setActiveImageUrl(undefined);
     setOrderStatus('idle');
     setDetailsOpen(false);
+    if (product) {
+      recordProductView(product.id);
+    }
   }, [product?.id]);
 
   useEffect(() => {
@@ -90,8 +113,9 @@ export const ProductDetailOverlay: React.FC<ProductDetailOverlayProps> = ({
   const handleOrderClick = () => {
     if (!product || selectedUk === null || orderStatus !== 'idle') return;
     setOrderStatus('loading');
+    recordWhatsAppClick(product.id);
 
-    const url = buildWhatsAppUrl(buildOrderMessage(product));
+    const url = buildWhatsAppUrl(buildOrderMessage(product, selectedUk));
     window.setTimeout(() => {
       setOrderStatus('opening');
       window.open(url, '_blank', 'noopener,noreferrer');
@@ -153,16 +177,18 @@ export const ProductDetailOverlay: React.FC<ProductDetailOverlayProps> = ({
               </button>
             </div>
 
-            {/* Main Content: Top half (mobile) / Left half (desktop) large shoe + Right details */}
+            {/* Main Content: Left large shoe (+ optional multi-angle switcher) + Right details */}
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 items-center gap-6 lg:gap-14 py-2 md:py-6">
-              <div className="lg:col-span-6 xl:col-span-7 flex items-center justify-center relative min-h-[250px] sm:min-h-[320px] lg:min-h-[480px]">
+              <div className="lg:col-span-6 xl:col-span-7 flex flex-col items-center justify-center relative min-h-[250px] sm:min-h-[320px] lg:min-h-[480px]">
                 <AnimatePresence mode="wait" custom={slideDirection}>
                   <motion.div
-                    key={product.id}
+                    key={`${product.id}-${activeImageUrl ?? 'main'}`}
                     layoutId={
-                      source === 'hero'
-                        ? `shoe-visual-${product.id}`
-                        : `shop-shoe-${product.id}`
+                      !activeImageUrl
+                        ? source === 'hero'
+                          ? `shoe-visual-${product.id}`
+                          : `shop-shoe-${product.id}`
+                        : undefined
                     }
                     custom={slideDirection}
                     initial={
@@ -186,13 +212,41 @@ export const ProductDetailOverlay: React.FC<ProductDetailOverlayProps> = ({
                     }}
                     className="relative w-full max-w-[560px] aspect-[4/3] flex items-center justify-center will-change-transform"
                   >
-                    <SneakerVisual product={product} priority />
+                    <SneakerVisual
+                      product={product}
+                      overrideSrc={activeImageUrl}
+                      priority
+                    />
                     <div
                       aria-hidden="true"
                       className="shoe-shadow absolute left-[14%] right-[14%] bottom-[6%] h-[13%] rounded-full pointer-events-none opacity-25"
                     />
                   </motion.div>
                 </AnimatePresence>
+
+                {productGallery.length > 1 && (
+                  <div className="mt-4 flex items-center justify-center gap-2.5 flex-wrap">
+                    {productGallery.map((url, idx) => {
+                      const currentDisplay = activeImageUrl ?? product.image;
+                      const active = currentDisplay === url;
+                      return (
+                        <button
+                          key={`${url}-${idx}`}
+                          type="button"
+                          onClick={() => setActiveImageUrl(url)}
+                          aria-label={`View angle ${idx + 1} of ${product.name}`}
+                          className={`w-14 h-12 rounded-lg border bg-[#FFFFFF] p-1 transition-all cursor-pointer flex items-center justify-center ${
+                            active
+                              ? 'border-[var(--ink)] ring-1 ring-[var(--ink)]'
+                              : 'border-[var(--line)] opacity-70 hover:opacity-100'
+                          }`}
+                        >
+                          <SneakerVisual product={product} overrideSrc={url} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-center max-w-lg w-full mx-auto lg:mx-0">
@@ -227,10 +281,15 @@ export const ProductDetailOverlay: React.FC<ProductDetailOverlayProps> = ({
                       {product.name}
                     </h2>
 
-                    <div className="mt-3.5 flex flex-wrap items-baseline gap-4">
+                    <div className="mt-3.5 flex flex-wrap items-baseline gap-3">
                       <span className="text-2xl font-semibold tabular-nums text-[var(--ink)]">
-                        {formatPkr(product.price)}
+                        {formatPkr(getEffectivePrice(product))}
                       </span>
+                      {hasActiveDiscount(product) && (
+                        <span className="text-sm line-through tabular-nums text-[var(--muted)]">
+                          {formatPkr(product.price)}
+                        </span>
+                      )}
                       {product.tag && (
                         <span
                           className="text-[11px] uppercase tracking-[0.12em] font-medium"
@@ -245,7 +304,9 @@ export const ProductDetailOverlay: React.FC<ProductDetailOverlayProps> = ({
                       Condition {product.condition}. Cleaned and sanitized.
                     </p>
                     <p className="mt-1 text-xs font-medium text-[var(--ink)] tabular-nums">
-                      One pair only. Size UK {product.ukSize} / USA {product.usSize}.
+                      {selectedSizes.length === 1
+                        ? `One pair only. Size UK ${selectedSizes[0].uk} / USA ${selectedSizes[0].us}.`
+                        : `${selectedSizes.length} available sizes: UK ${selectedSizes.map((s) => s.uk).join(', ')}.`}
                     </p>
                   </motion.div>
                 </AnimatePresence>
@@ -256,31 +317,26 @@ export const ProductDetailOverlay: React.FC<ProductDetailOverlayProps> = ({
                     SELECT SIZE (UK / USA)
                   </span>
                   <span className="text-[11px] text-[var(--muted)]">
-                    {selectedUk !== null ? `UK ${selectedUk} selected` : '1 size in stock'}
+                    {selectedUk !== null
+                      ? `UK ${selectedUk} selected`
+                      : `${selectedSizes.length} ${selectedSizes.length === 1 ? 'size' : 'sizes'} available`}
                   </span>
                 </div>
 
-                {/* 4x2 Rounded-Square Size Grid */}
+                {/* Selected Available Sizes Only */}
                 <div className="grid grid-cols-4 gap-2">
-                  {sizeGrid.map((slot) => {
+                  {selectedSizes.map((slot) => {
                     const isSelected = selectedUk === slot.uk;
                     return (
                       <button
                         key={slot.uk}
                         type="button"
-                        disabled={!slot.available}
-                        onClick={() => slot.available && setSelectedUk(slot.uk)}
-                        aria-label={
-                          slot.available
-                            ? `Select size UK ${slot.uk} / USA ${slot.us}`
-                            : `Size UK ${slot.uk} not available`
-                        }
-                        className={`relative h-14 rounded-lg border flex flex-col items-center justify-center transition-all duration-150 tabular-nums overflow-hidden ${
-                          !slot.available
-                            ? 'border-[var(--line)] bg-transparent text-[var(--muted)]/55 cursor-not-allowed'
-                            : isSelected
-                              ? 'border-[var(--ink)] bg-[var(--ink)] text-white cursor-pointer shadow-sm'
-                              : 'border-[var(--ink)] bg-[#FFFFFF] text-[var(--ink)] hover:bg-[var(--ink)]/5 cursor-pointer'
+                        onClick={() => setSelectedUk(slot.uk)}
+                        aria-label={`Select size UK ${slot.uk} / USA ${slot.us}`}
+                        className={`relative h-14 rounded-lg border flex flex-col items-center justify-center transition-all duration-150 tabular-nums cursor-pointer ${
+                          isSelected
+                            ? 'border-[var(--ink)] bg-[var(--ink)] text-white shadow-sm'
+                            : 'border-[var(--ink)] bg-[#FFFFFF] text-[var(--ink)] hover:bg-[var(--ink)]/5'
                         }`}
                       >
                         <span className="text-sm font-semibold leading-none">
@@ -293,17 +349,6 @@ export const ProductDetailOverlay: React.FC<ProductDetailOverlayProps> = ({
                         >
                           USA {slot.us}
                         </span>
-
-                        {!slot.available && (
-                          <span
-                            aria-hidden="true"
-                            className="absolute inset-0 pointer-events-none"
-                            style={{
-                              background:
-                                'linear-gradient(to top right, transparent calc(50% - 0.6px), rgba(138, 138, 134, 0.45) 50%, transparent calc(50% + 0.6px))',
-                            }}
-                          />
-                        )}
                       </button>
                     );
                   })}
@@ -388,9 +433,11 @@ export const ProductDetailOverlay: React.FC<ProductDetailOverlayProps> = ({
                             <dd className="text-[var(--ink)] font-medium">{product.brand}</dd>
                           </div>
                           <div className="flex justify-between gap-4 border-b border-[var(--line)] pb-2">
-                            <dt className="uppercase tracking-[0.1em]">Size</dt>
+                            <dt className="uppercase tracking-[0.1em]">Available Sizes</dt>
                             <dd className="text-[var(--ink)] font-medium tabular-nums">
-                              UK {product.ukSize} / USA {product.usSize}
+                              {selectedSizes
+                                .map((s) => `UK ${s.uk} / USA ${s.us}`)
+                                .join(', ')}
                             </dd>
                           </div>
                           <div className="flex justify-between gap-4 border-b border-[var(--line)] pb-2">
@@ -419,7 +466,7 @@ export const ProductDetailOverlay: React.FC<ProductDetailOverlayProps> = ({
               </div>
             </div>
 
-            {/* Bottom: Horizontal scrolling 13-thumbnail switcher + Prev/Next arrows */}
+            {/* Bottom: Horizontal scrolling thumbnail switcher + Prev/Next arrows */}
             <div className="pt-5 border-t border-[var(--line)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 w-full sm:w-auto">
                 {products.map((item, idx) => {

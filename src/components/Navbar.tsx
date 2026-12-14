@@ -7,6 +7,7 @@ import { SneakerCircleIcon, ThriftKicksWordmark } from './BrandMarks';
 interface NavbarProps {
   savedCount: number;
   onScrollToSaved?: () => void;
+  onNavigateToAdmin: () => void;
 }
 
 const NAV_LINKS = [
@@ -17,7 +18,11 @@ const NAV_LINKS = [
   { label: 'FAQ', href: '#faq' },
 ];
 
-export const Navbar: React.FC<NavbarProps> = ({ savedCount, onScrollToSaved }) => {
+export const Navbar: React.FC<NavbarProps> = ({
+  savedCount,
+  onScrollToSaved,
+  onNavigateToAdmin,
+}) => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -87,7 +92,7 @@ export const Navbar: React.FC<NavbarProps> = ({ savedCount, onScrollToSaved }) =
             ))}
           </nav>
 
-          {/* Right: Saved counter + Outlined WhatsApp pill + Mobile menu toggle */}
+          {/* Right: Saved counter + Outlined WhatsApp pill + Three-line menu toggle */}
           <div className="flex items-center gap-3 md:gap-4 shrink-0">
             <button
               type="button"
@@ -112,7 +117,7 @@ export const Navbar: React.FC<NavbarProps> = ({ savedCount, onScrollToSaved }) =
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={mobileOpen}
-              className="lg:hidden w-10 h-10 rounded-full border border-[var(--line)] flex items-center justify-center text-[var(--ink)] hover:border-[var(--ink)] transition-colors cursor-pointer"
+              className="w-10 h-10 rounded-full border border-[var(--line)] flex items-center justify-center text-[var(--ink)] hover:border-[var(--ink)] transition-colors cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -120,7 +125,7 @@ export const Navbar: React.FC<NavbarProps> = ({ savedCount, onScrollToSaved }) =
         </div>
       </header>
 
-      {/* Full-screen Mobile Overlay Menu */}
+      {/* Full-screen Hamburger Navigation Drawer */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
@@ -128,10 +133,10 @@ export const Navbar: React.FC<NavbarProps> = ({ savedCount, onScrollToSaved }) =
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22 }}
-            className="fixed inset-0 z-50 flex flex-col justify-between px-6 py-6"
+            className="fixed inset-0 z-50 flex flex-col justify-between px-6 md:px-12 lg:px-20 py-6"
             style={{ backgroundColor: 'var(--bg)' }}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between w-full max-w-[1440px] mx-auto">
               <a
                 href="#hero"
                 onClick={() => setMobileOpen(false)}
@@ -152,8 +157,8 @@ export const Navbar: React.FC<NavbarProps> = ({ savedCount, onScrollToSaved }) =
             </div>
 
             <nav
-              aria-label="Mobile navigation"
-              className="flex flex-col gap-3 my-auto"
+              aria-label="Overlay navigation"
+              className="flex flex-col gap-3 my-auto w-full max-w-[1440px] mx-auto"
             >
               {NAV_LINKS.map((link, idx) => (
                 <motion.a
@@ -163,14 +168,32 @@ export const Navbar: React.FC<NavbarProps> = ({ savedCount, onScrollToSaved }) =
                   initial={{ opacity: 0, y: 14 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.04 * idx }}
-                  className="font-display text-5xl sm:text-6xl leading-[0.98] text-[var(--ink)] hover:text-[var(--accent)] transition-colors"
+                  className="font-display text-5xl sm:text-6xl leading-[0.98] text-[var(--ink)] hover:text-[var(--accent)] transition-colors w-fit"
                 >
                   {link.label}
                 </motion.a>
               ))}
+
+              <motion.div
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.04 * NAV_LINKS.length }}
+                className="pt-4 mt-2 border-t border-[var(--line)]"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onNavigateToAdmin();
+                  }}
+                  className="inline-flex items-center gap-2 text-sm uppercase tracking-[0.12em] font-medium text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+                >
+                  <span>Admin Panel</span>
+                </button>
+              </motion.div>
             </nav>
 
-            <div className="pt-6 border-t border-[var(--line)] flex items-center justify-between gap-4">
+            <div className="pt-6 border-t border-[var(--line)] flex items-center justify-between gap-4 w-full max-w-[1440px] mx-auto">
               <span className="text-xs text-[var(--muted)] tabular-nums">
                 Saved {savedCount}
               </span>

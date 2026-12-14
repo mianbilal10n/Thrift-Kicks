@@ -6,7 +6,11 @@ import {
   buildOrderMessage,
   buildWhatsAppUrl,
   formatPkr,
+  getEffectivePrice,
+  getProductAvailableSizes,
+  hasActiveDiscount,
 } from '../data/storeConfig';
+import { recordWhatsAppClick } from '../lib/analytics';
 import { SneakerVisual } from './BrandMarks';
 
 interface ShopSectionProps {
@@ -36,25 +40,30 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
   }, [products]);
 
   const ukSizes = useMemo(() => {
-    const unique = Array.from(new Set(products.map((p) => p.ukSize))).sort(
-      (a, b) => a - b
-    );
+    const unique = Array.from(
+      new Set(products.flatMap((p) => getProductAvailableSizes(p)))
+    ).sort((a, b) => a - b);
     return unique;
   }, [products]);
 
   const filteredProducts = useMemo(() => {
     const list = products.filter((p) => {
       if (selectedBrand !== 'All' && p.brand !== selectedBrand) return false;
-      if (selectedUkSize !== 'All' && p.ukSize !== Number(selectedUkSize)) return false;
+      if (
+        selectedUkSize !== 'All' &&
+        !getProductAvailableSizes(p).includes(Number(selectedUkSize))
+      ) {
+        return false;
+      }
       if (onlySaved && !savedIds.includes(p.id)) return false;
       return true;
     });
 
     if (sortMode === 'price-asc') {
-      return [...list].sort((a, b) => a.price - b.price);
+      return [...list].sort((a, b) => getEffectivePrice(a) - getEffectivePrice(b));
     }
     if (sortMode === 'price-desc') {
-      return [...list].sort((a, b) => b.price - a.price);
+      return [...list].sort((a, b) => getEffectivePrice(b) - getEffectivePrice(a));
     }
     return list;
   }, [products, selectedBrand, selectedUkSize, sortMode, onlySaved, savedIds]);
@@ -296,11 +305,18 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
                       </h3>
                       <div className="mt-2 flex items-baseline justify-between gap-2 tabular-nums">
                         <span className="text-xs text-[var(--muted)]">
-                          UK {product.ukSize} / USA {product.usSize}
+                          UK {getProductAvailableSizes(product).join(', ')}
                         </span>
-                        <span className="text-sm font-semibold text-[var(--ink)]">
-                          {formatPkr(product.price)}
-                        </span>
+                        <div className="flex items-baseline gap-1.5">
+                          {hasActiveDiscount(product) && (
+                            <span className="text-[11px] line-through text-[var(--muted)]">
+                              {formatPkr(product.price)}
+                            </span>
+                          )}
+                          <span className="text-sm font-semibold text-[var(--ink)]">
+                            {formatPkr(getEffectivePrice(product))}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   </button>
@@ -311,7 +327,10 @@ export const ShopSection: React.FC<ShopSectionProps> = ({
                       href={quickOrderUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        recordWhatsAppClick(product.id);
+                      }}
                       className="w-full rounded-full bg-[var(--ink)] text-white py-2.5 px-4 text-xs font-medium inline-flex items-center justify-center gap-2 transition-all duration-300 lg:translate-y-2 lg:opacity-0 group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100 hover:bg-[#1E1E1E]"
                     >
                       <span>Quick order</span>

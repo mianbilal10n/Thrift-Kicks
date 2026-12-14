@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { buildWhatsAppUrl } from '../data/storeConfig';
+import { recordWhatsAppClick } from '../lib/analytics';
 import { ThriftKicksWordmark, WhatsAppIcon } from './BrandMarks';
 
 /**
@@ -160,6 +161,7 @@ export const FloatingWhatsAppButton: React.FC = () => {
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat with Thrift Kicks on WhatsApp"
+        onClick={() => recordWhatsAppClick(null)}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         onFocus={() => setHovered(true)}
